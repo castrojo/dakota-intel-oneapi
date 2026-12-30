@@ -201,18 +201,13 @@ config:
     chmod 0755 "$usr/bin/"*
     find "$licenses" -type f -exec chmod 0644 {} +
 
-    for req in libopenvino.so.2651 libze_loader.so.1 libze_intel_npu.so.1 libtbb.so.12; do
+    for req in libopenvino.so.2651 libopenvino_intel_npu_compiler.so libze_loader.so.1 libze_intel_npu.so.1 libtbb.so.12; do
       test -e "$libdir/$req" || {
         echo "ERROR: $req missing from $libdir" >&2
         ls -la "$libdir" >&2
         exit 1
       }
     done
-    if ! ls "$libdir"/libnpu_driver_compiler.so* >/dev/null 2>&1; then
-      echo "ERROR: libnpu_driver_compiler.so* missing from $libdir" >&2
-      ls -la "$libdir" >&2
-      exit 1
-    fi
 
     echo "=== Staged intel-oneapi tree ==="
     find "$root" -mindepth 1 | sort

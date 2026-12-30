@@ -9,7 +9,7 @@ Drop it onto an existing Dakota system to get `hello_query_device`, `benchmark_a
 | Component | Version | Purpose |
 |---|---|---|
 | oneAPI Level Zero | `v1.34.0` | Loader, validation, and tracing layers (`libze_loader.so.1`) |
-| Intel NPU driver + compiler | `v1.39.1` | Userspace Level Zero driver (`libze_intel_npu.so.1`) and prebuilt NPU compiler (`libnpu_driver_compiler.so`) |
+| Intel NPU driver + compiler | `v1.39.1` | Userspace Level Zero driver (`libze_intel_npu.so.1`) and prebuilt NPU compiler (`libopenvino_intel_npu_compiler.so`) |
 | oneTBB | bundled | Threading runtime backend (`libtbb.so.12`) |
 | OpenVINO | `2026.5.1` | CPU & NPU runtime + compiler (`libopenvino.so.2651`), GGUF/ONNX/IR/TF frontends, `hello_query_device`, `benchmark_app` |
 | Host integration | — | `/usr/lib/udev/rules.d/70-intel-npu.rules` (`render` + `uaccess`) and `tmpfiles.d` template for `/etc/security/limits.d/99-intel-oneapi-limits.conf` (`memlock unlimited`) |
