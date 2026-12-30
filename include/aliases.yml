@@ -54,6 +54,7 @@ aliases:
   netfilter_pub: https://www.netfilter.org/pub/
   nvidia: https://us.download.nvidia.com/
   openldap: https://openldap.org/
+  openvino_storage: https://storage.openvinotoolkit.org/
   openvpn: https://swupdate.openvpn.org/community/releases/
   pagure_releases: https://releases.pagure.org/
   phosh: https://sources.phosh.mobi/releases/

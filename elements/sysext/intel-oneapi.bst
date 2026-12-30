@@ -1,9 +1,24 @@
 # Drop-in systemd-sysext payload for Intel oneAPI (Level Zero + Intel NPU
-# driver + oneTBB + OpenVINO CPU/NPU runtime) on Project Bluefin Dakota.
+# driver & compiler + oneTBB + OpenVINO CPU/NPU runtime) on Project Bluefin
+# Dakota. Repacks official SHA-256-pinned Intel Linux x86_64 binaries and
+# builds only the two small C++ sample tools (hello_query_device, benchmark_app).
 # Zero collisions with Dakota's /usr/sbin -> bin symlink, /etc, or host files.
 kind: manual
 
 sources:
+- kind: tar
+  url: openvino_storage:repositories/openvino/packages/2026.5.1/linux/openvino_toolkit_ubuntu26_2026.5.1.23908.ab249a03430_x86_64.tgz
+  ref: 017f02ec14ca05fd9bbe450d136984ea36c921b328e0e60ca2018847713089f5
+  directory: openvino
+- kind: tar
+  base-dir: ''
+  url: github_files:intel/linux-npu-driver/releases/download/v1.39.1/linux-npu-driver-v1.39.1.20261119-44517102376-ubuntu2604.tar.gz
+  ref: 8003e3edc70ba5e4015df3c526a263fc950ee451d05d10c32813debad8957e96
+  directory: npu-driver
+- kind: remote
+  url: github_files:oneapi-src/level-zero/releases/download/v1.34.0/libze1_1.34.0+u24.04_amd64.deb
+  ref: 45210e4549cd965ad7b9f160eefe53cbcdba01af341bea7ac7ba0aedeeb613ba
+  directory: level-zero
 - kind: local
   path: files/70-intel-npu.rules
 - kind: local
@@ -17,12 +32,15 @@ sources:
 
 build-depends:
 - core/sandbox-tools.bst
+- freedesktop-sdk.bst:public-stacks/buildsystem-cmake.bst
+- freedesktop-sdk.bst:components/ninja.bst
+- freedesktop-sdk.bst:components/binutils.bst
+- freedesktop-sdk.bst:components/tar.bst
+- freedesktop-sdk.bst:components/zstd.bst
+- freedesktop-sdk.bst:components/xz.bst
 - freedesktop-sdk.bst:components/findutils.bst
 - freedesktop-sdk.bst:components/grep.bst
-- oneapi/intel-level-zero.bst
-- oneapi/intel-npu-driver.bst
-- oneapi/onetbb.bst
-- oneapi/openvino.bst
+- freedesktop-sdk.bst:components/libdrm.bst
 
 variables:
   (@): include/sysext-variables.yml
@@ -35,6 +53,45 @@ variables:
       sysext-id-field: '%{sysext-os-id}'
 
 config:
+  build-commands:
+  - |
+    set -euo pipefail
+    extract_deb() {
+      local deb="$1"
+      local dest="$2"
+      local work
+      work="$(mktemp -d)"
+      mkdir -p "$dest"
+      (cd "$work" && ar x "$deb")
+      if [ -f "$work/data.tar.zst" ]; then
+        tar --zstd -xf "$work/data.tar.zst" -C "$dest"
+      elif [ -f "$work/data.tar.xz" ]; then
+        tar -xJf "$work/data.tar.xz" -C "$dest"
+      elif [ -f "$work/data.tar.gz" ]; then
+        tar -xzf "$work/data.tar.gz" -C "$dest"
+      else
+        tar -xf "$work"/data.tar.* -C "$dest"
+      fi
+      rm -rf "$work"
+    }
+
+    extract_deb "$PWD"/level-zero/libze1_*.deb "$PWD/extracted/level-zero"
+    # Explicitly skip intel-fw-npu_*.deb (firmware) and *-dbgsym_*.ddeb (debug symbols).
+    extract_deb "$PWD"/npu-driver/intel-level-zero-npu_*.deb "$PWD/extracted/npu-driver"
+    extract_deb "$PWD"/npu-driver/intel-driver-compiler-npu_*.deb "$PWD/extracted/npu-driver"
+
+    echo "=== Extracted Level Zero libs ==="
+    find "$PWD/extracted/level-zero/usr/lib" -maxdepth 3 | sort
+    echo "=== Extracted NPU driver & compiler libs ==="
+    find "$PWD/extracted/npu-driver/usr/lib" -maxdepth 3 | sort
+
+    # Build only the two tiny C++ sample tools against the prebuilt OpenVINO SDK.
+    cmake -S openvino/samples/cpp -B build-samples -G Ninja \
+      -DCMAKE_BUILD_TYPE=Release \
+      -DOpenVINO_DIR="$PWD/openvino/runtime/cmake" \
+      -DTBB_DIR="$PWD/openvino/runtime/3rdparty/tbb/lib/cmake/TBB"
+    cmake --build build-samples --parallel %{max-jobs} --target hello_query_device benchmark_app
+
   install-commands:
   - |
     set -euo pipefail
@@ -52,30 +109,61 @@ config:
     install -Dm644 99-intel-oneapi-limits.conf "$usr/share/%{extension}/99-intel-oneapi-limits.conf"
     install -Dm644 intel-oneapi.tmpfiles.conf "$usr/lib/tmpfiles.d/%{extension}.conf"
 
-    cd /usr
-
     for tool in benchmark_app hello_query_device; do
-      if [ -x "bin/$tool" ]; then
-        install -Dm755 "bin/$tool" "$usr/bin/$tool"
+      src="$(find build-samples -type f -name "$tool" -executable | head -n 1 || true)"
+      if [ -n "$src" ]; then
+        install -Dm755 "$src" "$usr/bin/$tool"
       else
-        echo "ERROR: missing /usr/bin/$tool" >&2
-        ls -la bin/ >&2 || true
+        echo "ERROR: missing built sample binary $tool" >&2
+        find build-samples -maxdepth 4 >&2 || true
         exit 1
       fi
     done
 
-    for pat in libze_loader.so libze_validation_layer.so libze_tracing_layer.so \
-        libze_intel_npu.so libtbb libopenvino; do
-      for f in "runtime/lib/intel64/${pat}"* "lib/x86_64-linux-gnu/${pat}"* "lib/${pat}"*; do
+    # Stage prebuilt OpenVINO runtime libs (skip GPU plugin until NEO/IGC OpenCL is packaged).
+    for f in openvino/runtime/lib/intel64/libopenvino*.so*; do
+      case "$(basename "$f")" in
+        libopenvino_intel_gpu_plugin.so*) continue ;;
+      esac
+      cp -a "$f" "$libdir/"
+    done
+
+    # Stage bundled oneTBB and hwloc runtime libs.
+    for pat in libtbb.so libtbbmalloc.so libtbbmalloc_proxy.so libtbbbind_2_5.so libhwloc.so; do
+      for f in openvino/runtime/3rdparty/tbb/lib/"${pat}"*; do
         if [ -e "$f" ] || [ -L "$f" ]; then
           cp -a "$f" "$libdir/"
         fi
       done
     done
 
-    for lic in intel-level-zero intel-npu-driver onetbb openvino; do
-      if [ -d "share/licenses/$lic" ]; then
-        cp -a "share/licenses/$lic" "$licenses/"
+    # Stage prebuilt Level Zero loader and NPU driver + compiler libs.
+    for f in extracted/level-zero/usr/lib/x86_64-linux-gnu/libze_*.so*; do
+      if [ -e "$f" ] || [ -L "$f" ]; then
+        cp -a "$f" "$libdir/"
+      fi
+    done
+    for f in extracted/npu-driver/usr/lib/x86_64-linux-gnu/lib*.so*; do
+      if [ -e "$f" ] || [ -L "$f" ]; then
+        cp -a "$f" "$libdir/"
+      fi
+    done
+
+    # Stage licenses.
+    mkdir -p "$licenses/openvino" "$licenses/intel-level-zero" "$licenses/intel-npu-driver"
+    if [ -d openvino/docs/licensing ]; then
+      cp -a openvino/docs/licensing/. "$licenses/openvino/"
+    fi
+    for f in extracted/level-zero/usr/share/doc/*/copyright; do
+      if [ -f "$f" ]; then
+        pkg="$(basename "$(dirname "$f")")"
+        install -Dm644 "$f" "$licenses/intel-level-zero/${pkg}.copyright"
+      fi
+    done
+    for f in extracted/npu-driver/usr/share/doc/*/copyright; do
+      if [ -f "$f" ]; then
+        pkg="$(basename "$(dirname "$f")")"
+        install -Dm644 "$f" "$licenses/intel-npu-driver/${pkg}.copyright"
       fi
     done
 
@@ -112,10 +200,18 @@ config:
     chmod 0755 "$usr/bin/"*
     find "$licenses" -type f -exec chmod 0644 {} +
 
-    test -e "$libdir/libopenvino.so.2631" || {
-      echo "ERROR: libopenvino.so.2631 missing from $libdir" >&2
+    for req in libopenvino.so.2651 libze_loader.so.1 libze_intel_npu.so.1 libtbb.so.12; do
+      test -e "$libdir/$req" || {
+        echo "ERROR: $req missing from $libdir" >&2
+        ls -la "$libdir" >&2
+        exit 1
+      }
+    done
+    if ! ls "$libdir"/libnpu_driver_compiler.so* >/dev/null 2>&1; then
+      echo "ERROR: libnpu_driver_compiler.so* missing from $libdir" >&2
+      ls -la "$libdir" >&2
       exit 1
-    }
+    fi
 
     echo "=== Staged intel-oneapi tree ==="
     find "$root" -mindepth 1 | sort

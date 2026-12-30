@@ -103,7 +103,7 @@ test-repart:
       printf '#!/bin/sh\n' > "$tmp/stage/usr/bin/$f"
       chmod 0755 "$tmp/stage/usr/bin/$f"
     done
-    for lib in libopenvino.so.2631 libze_loader.so.1 libze_intel_npu.so.1 libtbb.so.12; do
+    for lib in libopenvino.so.2651 libze_loader.so.1 libze_intel_npu.so.1 libnpu_driver_compiler.so libtbb.so.12; do
       touch "$tmp/stage/usr/lib/x86_64-linux-gnu/$lib"
     done
     cp files/70-intel-npu.rules "$tmp/stage/usr/lib/udev/rules.d/70-intel-npu.rules"

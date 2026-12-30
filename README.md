@@ -8,13 +8,13 @@ Drop it onto an existing Dakota system to get `hello_query_device`, `benchmark_a
 
 | Component | Version | Purpose |
 |---|---|---|
-| oneAPI Level Zero | `v1.32.0` | Loader, validation, and tracing layers (`libze_loader.so.1`) |
-| Intel NPU driver | `v1.38.0` | Userspace Level Zero driver (`libze_intel_npu.so.1`) |
-| oneTBB | `v2023.2.0` | Threading runtime backend (`libtbb.so.12`) |
-| OpenVINO | `2026.3.1` | CPU & NPU inference runtime (`libopenvino.so.2631`), `hello_query_device`, `benchmark_app` |
+| oneAPI Level Zero | `v1.34.0` | Loader, validation, and tracing layers (`libze_loader.so.1`) |
+| Intel NPU driver + compiler | `v1.39.1` | Userspace Level Zero driver (`libze_intel_npu.so.1`) and prebuilt NPU compiler (`libnpu_driver_compiler.so`) |
+| oneTBB | bundled | Threading runtime backend (`libtbb.so.12`) |
+| OpenVINO | `2026.5.1` | CPU & NPU runtime + compiler (`libopenvino.so.2651`), GGUF/ONNX/IR/TF frontends, `hello_query_device`, `benchmark_app` |
 | Host integration | — | `/usr/lib/udev/rules.d/70-intel-npu.rules` (`render` + `uaccess`) and `tmpfiles.d` template for `/etc/security/limits.d/99-intel-oneapi-limits.conf` (`memlock unlimited`) |
 
-No model weights or container quadlets are bundled in the DDI. The GPU plugin is disabled until IGC / NEO compute-runtime are packaged.
+Repacks official SHA-256-pinned Intel Linux `x86_64` (Ubuntu 26.04) binaries and compiles only the two small C++ sample tools (`hello_query_device`, `benchmark_app`), keeping builds around 2–4 minutes while ABI-verifying every binary and library against `dakota:testing`. No model weights or container quadlets are bundled in the DDI. The GPU plugin is disabled until IGC / NEO compute-runtime are packaged.
 
 ## Quick Install
 

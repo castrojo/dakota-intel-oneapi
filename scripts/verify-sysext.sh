@@ -68,9 +68,10 @@ done
 for required in \
   '^/usr/bin/benchmark_app$' \
   '^/usr/bin/hello_query_device$' \
-  '^/usr/lib/x86_64-linux-gnu/libopenvino\.so\.2631$' \
+  '^/usr/lib/x86_64-linux-gnu/libopenvino\.so\.2651$' \
   '^/usr/lib/x86_64-linux-gnu/libze_loader\.so\.1$' \
   '^/usr/lib/x86_64-linux-gnu/libze_intel_npu\.so\.1$' \
+  '^/usr/lib/x86_64-linux-gnu/libnpu_driver_compiler\.so' \
   '^/usr/lib/x86_64-linux-gnu/libtbb\.so\.12$' \
   '^/usr/lib/udev/rules\.d/70-intel-npu\.rules$' \
   '^/usr/lib/tmpfiles\.d/intel-oneapi\.conf$' \

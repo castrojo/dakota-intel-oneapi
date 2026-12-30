@@ -33,12 +33,6 @@ DAKOTA_PATCH_QUEUES = (
 KEEP_PATCH_GLOBS = ("01[0-9][0-9]-*",)
 
 SYSEXT_EL = "sysext/intel-oneapi.bst"
-ONEAPI_ELEMENTS = (
-    "elements/oneapi/intel-level-zero.bst",
-    "elements/oneapi/intel-npu-driver.bst",
-    "elements/oneapi/onetbb.bst",
-    "elements/oneapi/openvino.bst",
-)
 
 _GIT_SOURCE = re.compile(
     r"^(?P<indent>[ \t]*)- kind: (?:git_repo|git)[ \t]*\n"
@@ -257,19 +251,19 @@ def bump_version() -> str:
 
 
 def check_pins() -> None:
-    missing = [rel for rel in ONEAPI_ELEMENTS if not (ROOT / rel).is_file()]
-    if missing:
-        raise SystemExit(f"MISSING oneAPI elements: {', '.join(missing)}")
+    sysext_path = ROOT / "elements" / SYSEXT_EL
+    if not sysext_path.is_file():
+        raise SystemExit(f"MISSING sysext element: elements/{SYSEXT_EL}")
 
     version_str = (ROOT / "VERSION").read_text(encoding="utf-8").strip().removeprefix("v")
-    sysext_text = (ROOT / "elements" / SYSEXT_EL).read_text(encoding="utf-8")
+    sysext_text = sysext_path.read_text(encoding="utf-8")
     ext_ver = _read_extension_version(sysext_text)
     if version_str != ext_ver:
         raise SystemExit(
             f"VERSION MISMATCH: VERSION is '{version_str}', "
             f"but {SYSEXT_EL} extension-version is '{ext_ver}'"
         )
-    print(f"Pins OK: {len(ONEAPI_ELEMENTS)} oneAPI elements present, version={version_str}")
+    print(f"Pins OK: elements/{SYSEXT_EL} present, version={version_str}")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -287,7 +281,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--check-pins",
         action="store_true",
-        help="Offline check that oneAPI elements exist and VERSION/extension-version match",
+        help="Offline check that sysext/intel-oneapi.bst exists and VERSION/extension-version match",
     )
     args = parser.parse_args(argv)
 
