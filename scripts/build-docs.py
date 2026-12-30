@@ -759,6 +759,23 @@ def check_docs(docs_dir: Path) -> int:
                         errors.append(f"{rel}:{start_line}: bash -n failed: {msg}")
                 finally:
                     tf_path.unlink(missing_ok=True)
+                joined_cmds = re.sub(r"\\\n[ \t]*", " ", code_text)
+                for cmd_line in joined_cmds.splitlines():
+                    stripped_cmd = cmd_line.strip()
+                    if (
+                        re.match(r"^podman\s+run\b", stripped_cmd)
+                        and re.search(
+                            r"<<-?\s*['\"]?[A-Za-z_][A-Za-z0-9_]*['\"]?\s*$",
+                            stripped_cmd,
+                        )
+                        and not re.search(
+                            r"(?:^|\s)(?:--interactive(?:=true)?|-[a-zA-Z]*i[a-zA-Z]*)(?=\s|$)",
+                            stripped_cmd,
+                        )
+                    ):
+                        errors.append(
+                            f"{rel}:{start_line}: 'podman run' with heredoc stdin requires '-i' / '--interactive'"
+                        )
 
         # Verify corpus-level Runme tag coverage (ci + intel-smoke)
         page_tags.clear()

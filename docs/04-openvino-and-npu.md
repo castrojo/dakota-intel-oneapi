@@ -34,7 +34,7 @@ extra_args=()
 [ -d /dev/dri ] && extra_args+=(--device /dev/dri)
 [ "${#extra_args[@]}" -gt 0 ] && extra_args+=(--group-add keep-groups)
 
-podman run --rm "${extra_args[@]}" \
+podman run --rm -i "${extra_args[@]}" \
   docker.io/openvino/ubuntu24_runtime:2026.5.1 python3 - <<'EOF'
 import numpy as np
 import openvino as ov
