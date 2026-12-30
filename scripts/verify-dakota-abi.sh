@@ -70,9 +70,15 @@ if ! grep -q 'CPU' <<< "$QUERY_OUT"; then
 fi
 "$STAGE_DIR/usr/bin/benchmark_app" -h >/dev/null
 echo "benchmark_app -h succeeded."
+bash -n "$STAGE_DIR/usr/bin/intel-oneapi-status"
 
-echo "=== Checking host integration files (udev, tmpfiles, limits template) ==="
+echo "=== Checking host integration files (udev, tmpfiles, limits, quadlet, brewfile, docs) ==="
 test -f "$STAGE_DIR/usr/lib/udev/rules.d/70-intel-npu.rules"
 test -f "$STAGE_DIR/usr/lib/tmpfiles.d/intel-oneapi.conf"
 test -f "$STAGE_DIR/usr/share/intel-oneapi/99-intel-oneapi-limits.conf"
+test -f "$STAGE_DIR/usr/share/intel-oneapi/quadlets/openvino-model-server.container"
+test -f "$STAGE_DIR/usr/share/ublue-os/homebrew/preinstall.d/intel-oneapi.Brewfile"
+test -f "$STAGE_DIR/usr/share/doc/intel-oneapi/index.html"
+test -f "$STAGE_DIR/usr/share/doc/intel-oneapi/runbooks/01-get-started.md"
+test -f "$STAGE_DIR/usr/share/doc/intel-oneapi/runbooks/04-openvino-and-npu.md"
 echo "Dakota ABI verification passed."

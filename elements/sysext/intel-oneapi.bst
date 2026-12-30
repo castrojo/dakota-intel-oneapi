@@ -25,6 +25,12 @@ sources:
   path: files/99-intel-oneapi-limits.conf
 - kind: local
   path: files/intel-oneapi.tmpfiles.conf
+- kind: local
+  path: files/intel-oneapi-status
+- kind: local
+  path: files/intel-oneapi.Brewfile
+- kind: local
+  path: files/openvino-model-server.container
 
 (?):
 - arch != 'x86_64':
@@ -32,6 +38,7 @@ sources:
 
 build-depends:
 - core/sandbox-tools.bst
+- oneapi/docs.bst
 - freedesktop-sdk.bst:public-stacks/buildsystem-cmake.bst
 - freedesktop-sdk.bst:components/ninja.bst
 - freedesktop-sdk.bst:components/binutils.bst
@@ -109,6 +116,13 @@ config:
     install -Dm644 70-intel-npu.rules "$usr/lib/udev/rules.d/70-intel-npu.rules"
     install -Dm644 99-intel-oneapi-limits.conf "$usr/share/%{extension}/99-intel-oneapi-limits.conf"
     install -Dm644 intel-oneapi.tmpfiles.conf "$usr/lib/tmpfiles.d/%{extension}.conf"
+    install -Dm755 intel-oneapi-status "$usr/bin/intel-oneapi-status"
+    install -Dm644 openvino-model-server.container "$usr/share/%{extension}/quadlets/openvino-model-server.container"
+    install -Dm644 intel-oneapi.Brewfile "$usr/share/ublue-os/homebrew/preinstall.d/intel-oneapi.Brewfile"
+
+    # Offline self-contained HTML documentation and Runme runbooks
+    mkdir -p "$usr/share/doc"
+    cp -a /usr/share/doc/intel-oneapi "$usr/share/doc/"
 
     for tool in benchmark_app hello_query_device; do
       src="$(find build-samples -type f -name "$tool" -executable | head -n 1 || true)"

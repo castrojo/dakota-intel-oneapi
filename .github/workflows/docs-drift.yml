@@ -1,0 +1,31 @@
+name: Docs Drift Check
+
+on:
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  runme-ci-drift:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            curl \
+            podman \
+            python3 \
+            skopeo
+
+      - name: Install pinned Runme CLI
+        run: ./scripts/install-runme.sh
+
+      - name: Validate docs and verify Docker Hub/GHCR manifests
+        run: ./scripts/test-docs-runme.sh --mode=ci

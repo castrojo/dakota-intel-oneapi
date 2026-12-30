@@ -36,20 +36,24 @@ install:
     sudo /usr/lib/systemd/systemd-sysupdate --component=intel-oneapi update
     sudo systemctl enable --now systemd-sysext.service
     sudo systemd-sysext --image-policy=root=signed refresh
+    sudo systemctl enable --now systemd-sysupdate-update.timer
 
-    # Apply safe post-merge host refreshes (no background daemons or timers enabled)
+    # Apply safe post-merge host refreshes (no background daemons enabled)
     sudo systemd-tmpfiles --create /usr/lib/tmpfiles.d/intel-oneapi.conf
     sudo udevadm control --reload-rules
     sudo udevadm trigger --subsystem-match=accel
     sudo ldconfig
 
+    # Integrate Homebrew PATH, llmman + runme (brew-preinstall), and command menu slot 21
+    ./scripts/session-integrate.sh install
+
     echo ""
-    echo "Intel oneAPI sysext installed and active."
-    hello_query_device || true
+    echo "Intel oneAPI sysext installed and active (Level Zero, Intel NPU driver, oneTBB, OpenVINO, llmman, runme)."
+    echo "Offline docs are available now from 'Intel oneAPI Documentation' in the command menu."
+    intel-oneapi-status || true
     echo ""
     echo "Note: Log out and back in once for 'memlock unlimited' (NPU DMA pinning) to take effect."
-    echo "Optional: enable automatic signed updates with:"
-    echo "  sudo systemctl enable --now systemd-sysupdate-update.timer"
+    echo "Automatic signed updates are enabled via systemd-sysupdate-update.timer."
 
 # Remove the Intel oneAPI sysext from Dakota
 uninstall:
@@ -62,16 +66,46 @@ uninstall:
       /etc/sysupdate.intel-oneapi.d \
       /etc/verity.d/intel-oneapi-sysext-verity.crt \
       /etc/security/limits.d/99-intel-oneapi-limits.conf
+    if ! compgen -G "/etc/sysupdate.*.component" >/dev/null 2>&1; then
+      sudo systemctl disable --now systemd-sysupdate-update.timer 2>/dev/null || true
+    fi
     sudo systemd-sysext refresh
     sudo udevadm control --reload-rules
     sudo ldconfig
+    # Reconcile menu entry (slot 21) and brew-preinstall after unmerge
+    ./scripts/session-integrate.sh uninstall
     echo "Intel oneAPI sysext removed."
+
+# Build the self-contained single-file offline HTML docs into dist/docs/index.html
+docs:
+    python3 scripts/build-docs.py --docs-dir docs --version "{{version}}" --output dist/docs/index.html
+
+# Validate docs links, Runme cell names/tags, bash syntax, and forbidden terms (safe on localhost)
+docs-validate:
+    ./scripts/test-docs-runme.sh --mode=validate
+
+# Run no-hardware Runme CI checks (container manifests and Quadlet dry-runs)
+test-docs-ci:
+    ./scripts/test-docs-runme.sh --mode=ci
+
+# Run Runme Hero Workload smoke tests (default tag: intel-smoke)
+test-workloads tag="intel-smoke":
+    ./scripts/test-docs-runme.sh --mode=intel --tag="{{tag}}"
+
+# Add "Intel oneAPI Documentation" under "Documentation" in the current user's command menu
+menu-install:
+    ./scripts/menu-entry.sh install
+
+# Remove "Intel oneAPI Documentation" from the current user's command menu
+menu-uninstall:
+    ./scripts/menu-entry.sh uninstall
 
 # Static shell & Python validation (safe on localhost)
 lint:
-    bash -n scripts/*.sh
-    if command -v shellcheck >/dev/null 2>&1; then shellcheck scripts/*.sh; fi
-    python3 -m py_compile scripts/update-sources.py
+    bash -n scripts/*.sh files/intel-oneapi-status
+    if command -v shellcheck >/dev/null 2>&1; then shellcheck scripts/*.sh files/intel-oneapi-status; fi
+    python3 -m py_compile scripts/build-docs.py scripts/update-sources.py
+    python3 scripts/build-docs.py --docs-dir docs --check
     python3 scripts/update-sources.py --check-pins
 
 # Pack staged rootfs into a signed or unsigned EROFS + dm-verity sysext DDI
@@ -84,33 +118,4 @@ verify raw cert="":
 
 # Ephemeral dm-verity packaging smoke test (run in CI or cluster, never localhost)
 test-repart:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    tmp="$(mktemp -d)"
-    trap 'rm -rf "$tmp"' EXIT
-    mkdir -p \
-      "$tmp/stage/usr/bin" \
-      "$tmp/stage/usr/lib/x86_64-linux-gnu" \
-      "$tmp/stage/usr/lib/udev/rules.d" \
-      "$tmp/stage/usr/lib/tmpfiles.d" \
-      "$tmp/stage/usr/lib/extension-release.d" \
-      "$tmp/stage/usr/share/intel-oneapi"
-    for f in benchmark_app hello_query_device; do
-      printf '#!/bin/sh\n' > "$tmp/stage/usr/bin/$f"
-      chmod 0755 "$tmp/stage/usr/bin/$f"
-    done
-    for lib in libopenvino.so.2651 libopenvino_intel_npu_compiler.so libze_loader.so.1 libze_intel_npu.so.1 libtbb.so.12; do
-      touch "$tmp/stage/usr/lib/x86_64-linux-gnu/$lib"
-    done
-    cp files/70-intel-npu.rules "$tmp/stage/usr/lib/udev/rules.d/70-intel-npu.rules"
-    cp files/intel-oneapi.tmpfiles.conf "$tmp/stage/usr/lib/tmpfiles.d/intel-oneapi.conf"
-    cp files/99-intel-oneapi-limits.conf "$tmp/stage/usr/share/intel-oneapi/99-intel-oneapi-limits.conf"
-    printf 'ID=_any\nARCHITECTURE=x86-64\nSYSEXT_SCOPE=system\nSYSEXT_ID=intel-oneapi\nSYSEXT_VERSION_ID=0.0.0\n' \
-      > "$tmp/stage/usr/lib/extension-release.d/extension-release.intel-oneapi"
-    openssl req -x509 -newkey rsa:3072 -sha256 -days 1 -nodes \
-      -subj '/CN=Test Verity' -keyout "$tmp/test.key" -out "$tmp/test.crt" 2>/dev/null
-    ONEAPI_SYSEXT_VERSION=v0.0.0 TARGET_ARCH=x86-64 STAGE_DIR="$tmp/stage" OUT_DIR="$tmp/out" \
-      OUT_RAW="$tmp/out/intel-oneapi-0.0.0-x86-64.raw" \
-      VERITY_SIGNING_KEY="$tmp/test.key" VERITY_SIGNING_CERT="$tmp/test.crt" \
-      ./scripts/pack-sysext.sh
-    ./scripts/verify-sysext.sh "$tmp/out/intel-oneapi-0.0.0-x86-64.raw" "$tmp/test.crt"
+    ./scripts/test-repart.sh

@@ -68,6 +68,7 @@ done
 for required in \
   '^/usr/bin/benchmark_app$' \
   '^/usr/bin/hello_query_device$' \
+  '^/usr/bin/intel-oneapi-status$' \
   '^/usr/lib/x86_64-linux-gnu/libopenvino\.so\.[0-9]+$' \
   '^/usr/lib/x86_64-linux-gnu/libze_loader\.so\.1$' \
   '^/usr/lib/x86_64-linux-gnu/libze_intel_npu\.so\.1$' \
@@ -76,6 +77,11 @@ for required in \
   '^/usr/lib/udev/rules\.d/70-intel-npu\.rules$' \
   '^/usr/lib/tmpfiles\.d/intel-oneapi\.conf$' \
   '^/usr/share/intel-oneapi/99-intel-oneapi-limits\.conf$' \
+  '^/usr/share/intel-oneapi/quadlets/openvino-model-server\.container$' \
+  '^/usr/share/ublue-os/homebrew/preinstall\.d/intel-oneapi\.Brewfile$' \
+  '^/usr/share/doc/intel-oneapi/index\.html$' \
+  '^/usr/share/doc/intel-oneapi/runbooks/01-get-started\.md$' \
+  '^/usr/share/doc/intel-oneapi/runbooks/04-openvino-and-npu\.md$' \
   '^/usr/lib/extension-release\.d/extension-release\.intel-oneapi$'
 do
   if ! grep -qE "$required" <<< "$LIST_OUT"; then
