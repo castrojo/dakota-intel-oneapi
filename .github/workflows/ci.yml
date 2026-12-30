@@ -43,8 +43,8 @@ jobs:
 
       - name: Lint shell scripts and source updater
         run: |
-          bash -n scripts/*.sh files/intel-oneapi-status
-          shellcheck scripts/*.sh files/intel-oneapi-status
+          bash -n scripts/*.sh files/intel-oneapi-status files/50-intel-oneapi-menu.sh
+          shellcheck scripts/*.sh files/intel-oneapi-status files/50-intel-oneapi-menu.sh
           python3 -m py_compile scripts/build-docs.py scripts/update-sources.py
           python3 scripts/update-sources.py --check-pins
 

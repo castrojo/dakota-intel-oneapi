@@ -81,4 +81,8 @@ test -f "$STAGE_DIR/usr/share/ublue-os/homebrew/preinstall.d/intel-oneapi.Brewfi
 test -f "$STAGE_DIR/usr/share/doc/intel-oneapi/index.html"
 test -f "$STAGE_DIR/usr/share/doc/intel-oneapi/runbooks/01-get-started.md"
 test -f "$STAGE_DIR/usr/share/doc/intel-oneapi/runbooks/04-openvino-and-npu.md"
+test -x "$STAGE_DIR/usr/libexec/intel-oneapi-menu"
+test -x "$STAGE_DIR/usr/share/ublue-os/user-setup.hooks.d/50-intel-oneapi-menu.sh"
+test -f "$STAGE_DIR/usr/lib/systemd/user/intel-oneapi-menu.service"
+test -L "$STAGE_DIR/usr/lib/systemd/user/graphical-session.target.wants/intel-oneapi-menu.service"
 echo "Dakota ABI verification passed."

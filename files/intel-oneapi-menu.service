@@ -1,0 +1,12 @@
+[Unit]
+Description=Register Intel oneAPI Documentation in GNOME Custom Command Menu
+After=graphical-session.target
+ConditionUser=!@system
+ConditionPathExists=/usr/share/doc/intel-oneapi/index.html
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/intel-oneapi-menu install
+
+[Install]
+WantedBy=graphical-session.target

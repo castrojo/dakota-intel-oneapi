@@ -31,6 +31,12 @@ sources:
   path: files/intel-oneapi.Brewfile
 - kind: local
   path: files/openvino-model-server.container
+- kind: local
+  path: scripts/menu-entry.sh
+- kind: local
+  path: files/50-intel-oneapi-menu.sh
+- kind: local
+  path: files/intel-oneapi-menu.service
 
 (?):
 - arch != 'x86_64':
@@ -119,6 +125,11 @@ config:
     install -Dm755 intel-oneapi-status "$usr/bin/intel-oneapi-status"
     install -Dm644 openvino-model-server.container "$usr/share/%{extension}/quadlets/openvino-model-server.container"
     install -Dm644 intel-oneapi.Brewfile "$usr/share/ublue-os/homebrew/preinstall.d/intel-oneapi.Brewfile"
+    install -Dm755 menu-entry.sh "$usr/libexec/intel-oneapi-menu"
+    install -Dm755 50-intel-oneapi-menu.sh "$usr/share/ublue-os/user-setup.hooks.d/50-intel-oneapi-menu.sh"
+    install -Dm644 intel-oneapi-menu.service "$usr/lib/systemd/user/intel-oneapi-menu.service"
+    mkdir -p "$usr/lib/systemd/user/graphical-session.target.wants"
+    ln -sf ../intel-oneapi-menu.service "$usr/lib/systemd/user/graphical-session.target.wants/intel-oneapi-menu.service"
 
     # Offline self-contained HTML documentation and Runme runbooks
     mkdir -p "$usr/share/doc"
@@ -189,6 +200,7 @@ config:
     SYSEXT_SCOPE=system
     SYSEXT_ID=%{extension}
     SYSEXT_VERSION_ID=%{extension-version}
+    EXTENSION_RELOAD_MANAGER=1
     EOF
     if [ '%{sysext-id-field}' != '_any' ]; then
       echo "SYSEXT_LEVEL=%{sysext-level}" >>"$usr/lib/extension-release.d/extension-release.%{extension}"

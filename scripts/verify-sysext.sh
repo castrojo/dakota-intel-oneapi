@@ -82,6 +82,10 @@ for required in \
   '^/usr/share/doc/intel-oneapi/index\.html$' \
   '^/usr/share/doc/intel-oneapi/runbooks/01-get-started\.md$' \
   '^/usr/share/doc/intel-oneapi/runbooks/04-openvino-and-npu\.md$' \
+  '^/usr/libexec/intel-oneapi-menu$' \
+  '^/usr/share/ublue-os/user-setup\.hooks\.d/50-intel-oneapi-menu\.sh$' \
+  '^/usr/lib/systemd/user/intel-oneapi-menu\.service$' \
+  '^/usr/lib/systemd/user/graphical-session\.target\.wants/intel-oneapi-menu\.service$' \
   '^/usr/lib/extension-release\.d/extension-release\.intel-oneapi$'
 do
   if ! grep -qE "$required" <<< "$LIST_OUT"; then
@@ -99,6 +103,7 @@ for forbidden_key in '^IMAGE_ID=' '^IMAGE_VERSION='; do
 done
 for key in \
   '^SYSEXT_SCOPE=system$' \
+  '^EXTENSION_RELOAD_MANAGER=1$' \
   '^SYSEXT_ID=intel-oneapi$' \
   '^SYSEXT_VERSION_ID=' \
   '^ARCHITECTURE='

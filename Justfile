@@ -102,8 +102,8 @@ menu-uninstall:
 
 # Static shell & Python validation (safe on localhost)
 lint:
-    bash -n scripts/*.sh files/intel-oneapi-status
-    if command -v shellcheck >/dev/null 2>&1; then shellcheck scripts/*.sh files/intel-oneapi-status; fi
+    bash -n scripts/*.sh files/intel-oneapi-status files/50-intel-oneapi-menu.sh
+    if command -v shellcheck >/dev/null 2>&1; then shellcheck scripts/*.sh files/intel-oneapi-status files/50-intel-oneapi-menu.sh; fi
     python3 -m py_compile scripts/build-docs.py scripts/update-sources.py
     python3 scripts/build-docs.py --docs-dir docs --check
     python3 scripts/update-sources.py --check-pins
