@@ -85,11 +85,16 @@ do
 done
 
 EXT_REL="$TMP_DIR/root/usr/lib/extension-release.d/extension-release.intel-oneapi"
+for forbidden_key in '^IMAGE_ID=' '^IMAGE_VERSION='; do
+  if grep -qE "$forbidden_key" "$EXT_REL"; then
+    echo "ERROR: extension-release.intel-oneapi must not contain '$forbidden_key' (matches host os-release)" >&2
+    exit 1
+  fi
+done
 for key in \
   '^SYSEXT_SCOPE=system$' \
-  '^EXTENSION_RELOAD_MANAGER=1$' \
   '^SYSEXT_ID=intel-oneapi$' \
-  '^IMAGE_ID=intel-oneapi$' \
+  '^SYSEXT_VERSION_ID=' \
   '^ARCHITECTURE='
 do
   if ! grep -qE "$key" "$EXT_REL"; then

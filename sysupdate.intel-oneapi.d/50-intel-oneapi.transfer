@@ -1,5 +1,6 @@
 [Transfer]
 Verify=yes
+ChangeLog=https://github.com/castrojo/dakota-intel-oneapi/releases/tag/v@v
 
 [Source]
 Type=url-file
@@ -10,5 +11,6 @@ MatchPattern=intel-oneapi-@v-%a.raw.zst
 Type=regular-file
 Path=/var/lib/extensions/intel-oneapi.raw.v
 MatchPattern=intel-oneapi_@v.raw
-Mode=0644
+Mode=0444
+ReadOnly=yes
 InstancesMax=2

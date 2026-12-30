@@ -109,7 +109,7 @@ test-repart:
     cp files/70-intel-npu.rules "$tmp/stage/usr/lib/udev/rules.d/70-intel-npu.rules"
     cp files/intel-oneapi.tmpfiles.conf "$tmp/stage/usr/lib/tmpfiles.d/intel-oneapi.conf"
     cp files/99-intel-oneapi-limits.conf "$tmp/stage/usr/share/intel-oneapi/99-intel-oneapi-limits.conf"
-    printf 'ID=_any\nARCHITECTURE=x86-64\nSYSEXT_SCOPE=system\nSYSEXT_ID=intel-oneapi\nSYSEXT_VERSION_ID=0.0.0\nIMAGE_ID=intel-oneapi\nIMAGE_VERSION=0.0.0\nEXTENSION_RELOAD_MANAGER=1\n' \
+    printf 'ID=_any\nARCHITECTURE=x86-64\nSYSEXT_SCOPE=system\nSYSEXT_ID=intel-oneapi\nSYSEXT_VERSION_ID=0.0.0\n' \
       > "$tmp/stage/usr/lib/extension-release.d/extension-release.intel-oneapi"
     openssl req -x509 -newkey rsa:3072 -sha256 -days 1 -nodes \
       -subj '/CN=Test Verity' -keyout "$tmp/test.key" -out "$tmp/test.crt" 2>/dev/null
