@@ -86,10 +86,11 @@ config:
     find "$PWD/extracted/npu-driver/usr/lib" -maxdepth 3 | sort
 
     # Build only the two tiny C++ sample tools against the prebuilt OpenVINO SDK.
+    # Pass -rpath-link so ld finds OpenVINO's bundled libtbb.so.12 during link.
     cmake -S openvino/samples/cpp -B build-samples -G Ninja \
       -DCMAKE_BUILD_TYPE=Release \
       -DOpenVINO_DIR="$PWD/openvino/runtime/cmake" \
-      -DTBB_DIR="$PWD/openvino/runtime/3rdparty/tbb/lib/cmake/TBB"
+      -DCMAKE_EXE_LINKER_FLAGS="-Wl,-rpath-link,$PWD/openvino/runtime/3rdparty/tbb/lib"
     cmake --build build-samples --parallel %{max-jobs} --target hello_query_device benchmark_app
 
   install-commands:
