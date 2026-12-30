@@ -66,7 +66,7 @@ uninstall:
       /etc/sysupdate.intel-oneapi.d \
       /etc/verity.d/intel-oneapi-sysext-verity.crt \
       /etc/security/limits.d/99-intel-oneapi-limits.conf
-    if ! compgen -G "/etc/sysupdate.*.component" >/dev/null 2>&1; then
+    if ! compgen -G '/etc/sysupdate.*.component' >/dev/null && ! compgen -G '/etc/sysupdate.d/*.transfer' >/dev/null; then
       sudo systemctl disable --now systemd-sysupdate-update.timer 2>/dev/null || true
     fi
     sudo systemd-sysext refresh
