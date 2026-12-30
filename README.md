@@ -16,7 +16,28 @@ Drop it onto an existing Dakota system to get `hello_query_device`, `benchmark_a
 
 No model weights or container quadlets are bundled in the DDI. The GPU plugin is disabled until IGC / NEO compute-runtime are packaged.
 
-## Install on Dakota (Recommended: `systemd-sysupdate` + `dm-verity`)
+## Quick Install
+
+```bash
+git clone https://github.com/castrojo/dakota-intel-oneapi.git
+cd dakota-intel-oneapi
+just install
+```
+
+`just install` handles everything automatically:
+- Installs `intel-oneapi-sysext-verity.crt` into `/etc/verity.d/` and idempotently appends the OpenPGP key to `/etc/systemd/import-pubring.pgp` (or `.gpg` on `sysext-test` hosts) without clobbering other sysext keys.
+- Configures `systemd-sysupdate`, downloads and verifies the signed DDI, enables `systemd-sysext.service`, and merges with `--image-policy=root=signed`.
+- Applies `/usr/lib/tmpfiles.d/intel-oneapi.conf` (`memlock unlimited` limit), reloads udev rules + `ldconfig`, and runs `hello_query_device`.
+
+Log out and back in once for `memlock unlimited` (Intel NPU DMA weight pinning) to take effect.
+
+To remove:
+
+```bash
+just uninstall
+```
+
+## Manual Install (Without Cloning)
 
 `systemd-sysupdate` downloads and verifies `SHA256SUMS.gpg` against `/etc/systemd/import-pubring.pgp` (or `/etc/systemd/import-pubring.gpg` when that already exists on the host — per `sysupdate.d(5)`, creating `.pgp` stops systemd from reading `.gpg`), then stages versioned `.raw` DDIs into `/var/lib/extensions/intel-oneapi.raw.v/` (per `systemd.v(7)`). Installing `intel-oneapi-sysext-verity.crt` into `/etc/verity.d/` enables `dm-verity` signature enforcement (`--image-policy=root=signed`).
 

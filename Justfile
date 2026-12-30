@@ -5,6 +5,68 @@ version := `tr -d '[:space:]' < VERSION`
 default:
     @just --list
 
+# Install and enable the signed Intel oneAPI sysext on Dakota
+install:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    sudo install -d /etc/verity.d /etc/sysupdate.intel-oneapi.d /etc/systemd
+
+    # Install dm-verity certificate
+    sudo install -m 0644 keys/intel-oneapi-sysext-verity.crt /etc/verity.d/intel-oneapi-sysext-verity.crt
+
+    # Append OpenPGP metadata key idempotently without clobbering existing sysext keys
+    if [ -f /etc/systemd/import-pubring.gpg ] && [ ! -f /etc/systemd/import-pubring.pgp ]; then
+      KEYRING=/etc/systemd/import-pubring.gpg
+    else
+      KEYRING=/etc/systemd/import-pubring.pgp
+    fi
+    FPR="$(gpg --show-keys --with-colons keys/intel-oneapi-sysext-gpg.pgp | awk -F: '/^fpr:/{print $10; exit}')"
+    if [ -s "$KEYRING" ] && gpg --show-keys --with-colons "$KEYRING" 2>/dev/null | grep -qxF "fpr:::::::::${FPR}:"; then
+      echo "OpenPGP key ${FPR} already present in ${KEYRING}."
+    else
+      sudo tee -a "$KEYRING" < keys/intel-oneapi-sysext-gpg.pgp >/dev/null
+      echo "Added OpenPGP key ${FPR} to ${KEYRING}."
+    fi
+
+    # Install systemd-sysupdate component and transfer definitions
+    sudo install -m 0644 sysupdate.intel-oneapi.component /etc/sysupdate.intel-oneapi.component
+    sudo install -m 0644 sysupdate.intel-oneapi.d/50-intel-oneapi.transfer /etc/sysupdate.intel-oneapi.d/50-intel-oneapi.transfer
+
+    # Download, verify, enable systemd-sysext, and merge
+    sudo /usr/lib/systemd/systemd-sysupdate --component=intel-oneapi update
+    sudo systemctl enable --now systemd-sysext.service
+    sudo systemd-sysext --image-policy=root=signed refresh
+
+    # Apply safe post-merge host refreshes (no background daemons or timers enabled)
+    sudo systemd-tmpfiles --create /usr/lib/tmpfiles.d/intel-oneapi.conf
+    sudo udevadm control --reload-rules
+    sudo udevadm trigger --subsystem-match=accel
+    sudo ldconfig
+
+    echo ""
+    echo "Intel oneAPI sysext installed and active."
+    hello_query_device || true
+    echo ""
+    echo "Note: Log out and back in once for 'memlock unlimited' (NPU DMA pinning) to take effect."
+    echo "Optional: enable automatic signed updates with:"
+    echo "  sudo systemctl enable --now systemd-sysupdate-update.timer"
+
+# Remove the Intel oneAPI sysext from Dakota
+uninstall:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    sudo systemd-sysext unmerge
+    sudo rm -rf \
+      /var/lib/extensions/intel-oneapi.raw.v \
+      /etc/sysupdate.intel-oneapi.component \
+      /etc/sysupdate.intel-oneapi.d \
+      /etc/verity.d/intel-oneapi-sysext-verity.crt \
+      /etc/security/limits.d/99-intel-oneapi-limits.conf
+    sudo systemd-sysext refresh
+    sudo udevadm control --reload-rules
+    sudo ldconfig
+    echo "Intel oneAPI sysext removed."
+
 # Static shell & Python validation (safe on localhost)
 lint:
     bash -n scripts/*.sh
