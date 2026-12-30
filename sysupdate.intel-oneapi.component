@@ -1,0 +1,4 @@
+[Component]
+Description=Intel oneAPI (Level Zero, NPU driver, oneTBB, OpenVINO) for Project Bluefin Dakota
+Documentation=https://github.com/castrojo/dakota-intel-oneapi
+Enabled=true

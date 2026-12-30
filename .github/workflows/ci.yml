@@ -1,0 +1,79 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint-and-repart:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            cryptsetup-bin \
+            erofs-utils \
+            fdisk \
+            gnupg \
+            openssl \
+            python3 \
+            shellcheck \
+            systemd \
+            systemd-container \
+            systemd-repart \
+            zstd
+
+      - name: Lint shell scripts and source updater
+        run: |
+          bash -n scripts/*.sh
+          shellcheck scripts/*.sh
+          python3 -m py_compile scripts/update-sources.py
+          python3 scripts/update-sources.py --check-pins
+
+      - name: Verify public keys
+        run: |
+          openssl x509 -in keys/intel-oneapi-sysext-verity.crt -noout -subject -dates
+          gpg --show-keys keys/intel-oneapi-sysext-gpg.pgp
+
+      - name: Test dm-verity sysext packaging
+        run: |
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          mkdir -p \
+            "$tmp/stage/usr/bin" \
+            "$tmp/stage/usr/lib/x86_64-linux-gnu" \
+            "$tmp/stage/usr/lib/udev/rules.d" \
+            "$tmp/stage/usr/lib/tmpfiles.d" \
+            "$tmp/stage/usr/lib/extension-release.d" \
+            "$tmp/stage/usr/share/intel-oneapi"
+          for f in benchmark_app hello_query_device; do
+            printf '#!/bin/sh\n' > "$tmp/stage/usr/bin/$f"
+            chmod 0755 "$tmp/stage/usr/bin/$f"
+          done
+          for lib in libopenvino.so.2631 libze_loader.so.1 libze_intel_npu.so.1 libtbb.so.12; do
+            touch "$tmp/stage/usr/lib/x86_64-linux-gnu/$lib"
+          done
+          cp files/70-intel-npu.rules "$tmp/stage/usr/lib/udev/rules.d/70-intel-npu.rules"
+          cp files/intel-oneapi.tmpfiles.conf "$tmp/stage/usr/lib/tmpfiles.d/intel-oneapi.conf"
+          cp files/99-intel-oneapi-limits.conf "$tmp/stage/usr/share/intel-oneapi/99-intel-oneapi-limits.conf"
+          printf 'ID=_any\nARCHITECTURE=x86-64\nSYSEXT_SCOPE=system\nSYSEXT_ID=intel-oneapi\nSYSEXT_VERSION_ID=0.0.0\nIMAGE_ID=intel-oneapi\nIMAGE_VERSION=0.0.0\nEXTENSION_RELOAD_MANAGER=1\n' \
+            > "$tmp/stage/usr/lib/extension-release.d/extension-release.intel-oneapi"
+          openssl req -x509 -newkey rsa:3072 -sha256 -days 1 -nodes \
+            -subj '/CN=CI Test Verity' -keyout "$tmp/test.key" -out "$tmp/test.crt" 2>/dev/null
+          ONEAPI_SYSEXT_VERSION=v0.0.0 TARGET_ARCH=x86-64 STAGE_DIR="$tmp/stage" OUT_DIR="$tmp/out" \
+            OUT_RAW="$tmp/out/intel-oneapi-0.0.0-x86-64.raw" \
+            VERITY_SIGNING_KEY="$tmp/test.key" VERITY_SIGNING_CERT="$tmp/test.crt" \
+            ./scripts/pack-sysext.sh
+          ./scripts/verify-sysext.sh "$tmp/out/intel-oneapi-0.0.0-x86-64.raw" "$tmp/test.crt"
