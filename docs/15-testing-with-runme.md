@@ -10,7 +10,7 @@ skipPrompts: true
 
 # Automated Verification (Runme & CI)
 
-All Markdown pages in this guide are executable [**Runme**](https://docs.runme.dev/) notebooks shipped at `/usr/share/doc/intel-oneapi/runbooks/`. This page collects the **CI-only verification checks** so the rest of the documentation stays focused on real end-user commands.
+All Markdown pages in this guide are executable [**Runme**](https://docs.runme.dev/) notebooks shipped at `/usr/share/doc/intel-oneapi/runbooks/`. CI-only manifest and Quadlet verification cells run automatically in GitHub Actions and stay hidden from this rendered HTML view.
 
 ## Running Checks Locally or in CI
 
