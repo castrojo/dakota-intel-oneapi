@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       track_sources:
-        description: "Sync Dakota junctions before building"
+        description: "Track upstream OpenVINO, Intel NPU driver, Level Zero, and Dakota junctions before building"
         type: boolean
         default: true
       force_release:
@@ -40,17 +40,18 @@ jobs:
       should_release: ${{ steps.result.outputs.should_release }}
       version: ${{ steps.result.outputs.version }}
       version_no_v: ${{ steps.result.outputs.version_no_v }}
+      versions_summary: ${{ steps.result.outputs.versions_summary }}
       has_patch: ${{ steps.result.outputs.has_patch }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
-      - name: Sync upstream Dakota junctions
+      - name: Track upstream OpenVINO, Intel NPU driver, Level Zero, and Dakota junctions
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          python3 scripts/update-sources.py --follow-dakota
+          python3 scripts/update-sources.py --follow-dakota --track-oneapi
 
       - name: Prepare tracked-sources patch
         id: result
@@ -65,6 +66,7 @@ jobs:
 
           tag="$(python3 scripts/update-sources.py --bump-version)"
           python3 scripts/update-sources.py --check-pins
+          versions_summary="$(python3 scripts/update-sources.py --print-versions)"
 
           git add -A elements/ patches/ VERSION
           git diff --cached --binary > tracked-sources.patch
@@ -73,8 +75,9 @@ jobs:
           echo "should_release=true" >> "$GITHUB_OUTPUT"
           echo "version=${tag}" >> "$GITHUB_OUTPUT"
           echo "version_no_v=${tag#v}" >> "$GITHUB_OUTPUT"
+          echo "versions_summary=${versions_summary}" >> "$GITHUB_OUTPUT"
           echo "has_patch=true" >> "$GITHUB_OUTPUT"
-          echo "Tracked update ready for \`${tag}\`." >> "$GITHUB_STEP_SUMMARY"
+          echo "Tracked update ready for \`${tag}\` (${versions_summary})." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload tracked-sources patch
         if: steps.result.outputs.has_patch == 'true'
@@ -244,6 +247,7 @@ jobs:
         if: needs.track.outputs.has_patch == 'true'
         env:
           TAG: ${{ steps.ver.outputs.tag }}
+          VERSIONS_SUMMARY: ${{ needs.track.outputs.versions_summary }}
         run: |
           set -euo pipefail
           git fetch origin main
@@ -253,7 +257,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A elements/ patches/ VERSION
-          git commit -m "chore(deps): sync Dakota junctions for ${TAG}"
+          git commit -m "chore(deps): update Intel oneAPI (${VERSIONS_SUMMARY}) for ${TAG}"
           git tag -a "$TAG" -m "Intel oneAPI Dakota Sysext ${TAG}"
           git push origin main "refs/tags/${TAG}"
 

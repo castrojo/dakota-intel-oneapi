@@ -68,7 +68,7 @@ done
 for required in \
   '^/usr/bin/benchmark_app$' \
   '^/usr/bin/hello_query_device$' \
-  '^/usr/lib/x86_64-linux-gnu/libopenvino\.so\.2651$' \
+  '^/usr/lib/x86_64-linux-gnu/libopenvino\.so\.[0-9]+$' \
   '^/usr/lib/x86_64-linux-gnu/libze_loader\.so\.1$' \
   '^/usr/lib/x86_64-linux-gnu/libze_intel_npu\.so\.1$' \
   '^/usr/lib/x86_64-linux-gnu/libopenvino_intel_npu_compiler\.so$' \
